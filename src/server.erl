@@ -475,7 +475,8 @@ listen() ->
                 _ -> 
                     send_dms(Username, Recipient, Message), 
                     ClientPID ! {success}
-            end;  
+            end,
+            listen(); 
         {get_dm, {Token, Recipient}, ClientPID} -> 
             Username = get_username(Token), 
             case Username of 
@@ -484,7 +485,8 @@ listen() ->
                 _ -> 
                     DMs = get_dms(Username, Recipient), 
                     ClientPID ! {success, DMs}
-            end 
+            end,
+            listen()
     end. 
 
 
