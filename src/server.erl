@@ -154,14 +154,14 @@ edit_post_likes(posts, ObjID, Mode, Username) ->
                                 downvote ->
                                     ets:insert(likes, {LikeID, ObjID, Username, upvote}), 
                                     ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes + 1, Dislikes - 1, CreationDate}), 
-                                    userops:add_karma_to_user(Owner, 1),
+                                    userops:add_karma_to_user(Owner, 4),
                                     true
                             end; 
                         [] -> 
                             ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes + 1, Dislikes, CreationDate}),
                             LikeID = get_new_id(), 
                             ets:insert(likes, {LikeID, ObjID, Username, upvote}),
-                            userops:add_karma_to_user(Owner, 1),
+                            userops:add_karma_to_user(Owner, 4),
                             true; 
                         _ -> 
                             io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
@@ -177,7 +177,7 @@ edit_post_likes(posts, ObjID, Mode, Username) ->
                                     % Disliking a previously liked post
                                     ets:insert(likes, {LikeID, ObjectID, Username, downvote}), 
                                     ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes - 1, Dislikes + 1, CreationDate}),
-                                    userops:add_karma_to_user(Owner, -1),
+                                    userops:add_karma_to_user(Owner, -4),
                                     true; 
                                 downvote -> 
                                     % Cannot dislike a post twice
@@ -187,7 +187,7 @@ edit_post_likes(posts, ObjID, Mode, Username) ->
                             ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes, Dislikes + 1, CreationDate}),
                             LikeID = get_new_id(), 
                             ets:insert(likes, {LikeID, ObjID, Username, downvote}),
-                            userops:add_karma_to_user(Owner, -1), 
+                            userops:add_karma_to_user(Owner, -4), 
                             true; 
                         _ -> 
                             io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
@@ -213,12 +213,12 @@ edit_post_likes(comments, ObjID, Mode, Username) ->
                                     false; 
                                 downvote ->
                                     ets:insert(likes, {LikeID, ObjID, Username, upvote}), 
-                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}), 
+                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes + 1, Dislikes - 1, CreationDate}), 
                                     userops:add_karma_to_user(Owner, 1),
                                     true
                             end; 
                         [] -> 
-                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes + 1, Dislikes, CreationDate}),
                             LikeID = get_new_id(), 
                             ets:insert(likes, {LikeID, ObjID, Username, upvote}),
                             userops:add_karma_to_user(Owner, 1),
@@ -236,7 +236,7 @@ edit_post_likes(comments, ObjID, Mode, Username) ->
                                 upvote -> 
                                     % Disliking a previously liked post
                                     ets:insert(likes, {LikeID, ObjectID, Username, downvote}), 
-                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes - 1, Dislikes + 1, CreationDate}),
                                     userops:add_karma_to_user(Owner, -1),
                                     true; 
                                 downvote -> 
@@ -244,7 +244,7 @@ edit_post_likes(comments, ObjID, Mode, Username) ->
                                     false 
                             end; 
                         [] -> 
-                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes + 1, CreationDate}),
                             LikeID = get_new_id(), 
                             ets:insert(likes, {LikeID, ObjID, Username, downvote}),
                             userops:add_karma_to_user(Owner, -1), 
@@ -444,8 +444,8 @@ listen() ->
                     false -> 
                         ClientPID ! {failed};
                     _ -> 
-                        userops:add_subreddit_to_user(Username, SubredditName), 
-                        ClientPID ! {success}
+                        Status = userops:add_subreddit_to_user(Username, SubredditName), 
+                        ClientPID ! {Status}
                 end,
                 listen(); 
         {leave_subreddit, {Token, SubredditName}, ClientPID} -> 
@@ -454,8 +454,8 @@ listen() ->
                     false -> 
                         ClientPID ! {failed}; 
                     _  -> 
-                        userops:remove_subreddit_from_user(Username, SubredditName),
-                        ClientPID ! {success}
+                        Status = userops:remove_subreddit_from_user(Username, SubredditName),
+                        ClientPID ! {Status}
                 end, 
                 listen(); 
         {get_feed, {Token}, ClientPID} -> 

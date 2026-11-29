@@ -40,13 +40,13 @@ add_subreddit_to_user(Username, Subreddit) ->
                 [] -> 
                     SubscriptionID = server:get_new_id(), 
                     ets:insert(subscriptions, {SubscriptionID, Subreddit, Username}), 
-                    true; 
+                    success; 
                 _ -> 
                     % Cannot subcribe to a subreddit twice
-                    false
+                    failed
             end;  
         false -> 
-            false
+            failed
     end. 
 
 
@@ -54,10 +54,23 @@ remove_subreddit_from_user(Username, Subreddit) ->
     Ans = ets:member(user_info, Username),
     case Ans of 
         true -> 
-            ets:delete_object(subscriptions, {'_', Subreddit, Username}),
-            true; 
-        _ -> 
-            false
+            SubRecord = ets:match_object(subscriptions, {'_', Subreddit, Username}),
+            case SubRecord of 
+                [{SubscriptionID, _, _}] ->
+                    io:format("There ~n"),
+                    ets:delete(subscriptions, SubscriptionID),
+                    success;
+                [] -> 
+                    io:format("Not there ~n"),
+                    % Cannot leave a subreddit you are unsubscribed from
+                    failed; 
+                _ -> 
+                    io:format("Server: Implies Multiple Subscription Records - should not happen ~n"),
+                    failed
+            end;
+        false -> 
+            io:format("Huh ~n"),
+            failed
     end. 
 
 

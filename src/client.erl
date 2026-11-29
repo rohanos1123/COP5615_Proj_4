@@ -109,7 +109,7 @@ join_subreddit(RedditPID, Token, SubredditName) ->
 
 
 leave_subreddit(RedditPID, Token, SubredditName) -> 
-    RedditPID ! {join_subreddit, {Token, SubredditName}, self()}, 
+    RedditPID ! {leave_subreddit, {Token, SubredditName}, self()}, 
     receive 
         {success} -> 
             io:format("Client: Sucessfully left subreddit ~n"); 
