@@ -13,7 +13,7 @@ add_karma_to_user(Username, AddKarma) ->
 add_post_id_to_feed(Username, NewPostID) -> 
     Ans = ets:lookup(user_info, Username),
     case Ans of 
-        {Username, Karma, Feed, ChatID, CommentID, PostID}->
+        [{Username, Karma, Feed, ChatID, CommentID, PostID}]->
             case length(Feed) >  ?MAX_FEED_LENGTH of
                 true -> 
                     [Head | _] = Feed, 
@@ -24,7 +24,7 @@ add_post_id_to_feed(Username, NewPostID) ->
             FinFeed = [NewPostID | NewFeed], 
             ets:insert(user_info, {Username, Karma, FinFeed, ChatID, CommentID, PostID}), 
             true; 
-        false -> 
+        _ -> 
             false
     end. 
 

@@ -9,7 +9,7 @@
 % likes: {LikeID, ObjID, Subreddit, Mode}
 % Comments: {CommentID, Owner, ParentID, Content, Likes, Dislike, CreateionDate} (For replies and top-level comments)
 % Sessions: {SessionID, Username}
-% direct_msg: {MsgID, ChatID, Sender, Recipient, Content, CreationDate}
+% DirectMessages: {MsgID, {FirstID, SecondID}, Sender, Content, CreationDate}
 % subscriptions : {SubcriptionID, SubredditName, Username}
 
 % Note on Comments: If isReply is true, then the ObjectID refers to a comment, otherwise ObjectID refers to a post
@@ -68,7 +68,7 @@ authenticate_user(UserAttempt, PassAttempt) ->
 
 % User Logout, removes the Session from the 
 logout_user(SessionToken) -> 
-    Res = ets:lookup(session, {SessionToken, '_'}),
+    Res = ets:lookup(session, SessionToken),
     case Res of 
         [{SessionToken, _}] -> 
             ets:delete(session, SessionToken),
@@ -146,64 +146,114 @@ edit_post_likes(posts, ObjID, Mode, Username) ->
                     % Check if user has liked post or not
                     Res = ets:match_object(likes, {'_', ObjID, Username, '_'}), 
                     case Res of 
-                        [{LikeID, ObjID, Username, Mode}] -> 
-                            case Mode of 
+                        [{LikeID, ObjID, Username, ReadMode}] -> 
+                            case ReadMode of 
                                 upvote -> 
                                     % Cannot upvote an item twice
                                     false; 
                                 downvote ->
                                     ets:insert(likes, {LikeID, ObjID, Username, upvote}), 
                                     ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes + 1, Dislikes - 1, CreationDate}), 
+                                    userops:add_karma_to_user(Owner, 1),
                                     true
                             end; 
-                        _ -> 
+                        [] -> 
                             ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes + 1, Dislikes, CreationDate}),
                             LikeID = get_new_id(), 
-                            ets:insert(likes, {LikeID, ObjID, Username, upvote})
-                    end, 
-                    userops:add_karma_to_user(Owner, 1); 
+                            ets:insert(likes, {LikeID, ObjID, Username, upvote}),
+                            userops:add_karma_to_user(Owner, 1),
+                            true; 
+                        _ -> 
+                            io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
+                            false
+                    end;
                 downvote -> 
                     % 
                     Res = ets:match_object(likes, {'_', ObjID, Username, '_'}), 
                     case Res of 
-                        [{LikeID, ObjectID, Username, Mode}] -> 
-                            case Mode of 
+                        [{LikeID, ObjectID, Username, ReadMode}] -> 
+                            case ReadMode of 
                                 upvote -> 
                                     % Disliking a previously liked post
                                     ets:insert(likes, {LikeID, ObjectID, Username, downvote}), 
                                     ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes - 1, Dislikes + 1, CreationDate}),
+                                    userops:add_karma_to_user(Owner, -1),
                                     true; 
                                 downvote -> 
                                     % Cannot dislike a post twice
                                     false 
                             end; 
-                        _ -> 
+                        [] -> 
                             ets:insert(posts, {ObjID, Subreddit, Owner, Title, Content, Likes, Dislikes + 1, CreationDate}),
                             LikeID = get_new_id(), 
-                            ets:insert(likes, {LikeID, ObjID, Username, downvote})
-
-                    end,     
-                    userops:add_karma_to_user(Owner, -1)
-            end,
-            true;
+                            ets:insert(likes, {LikeID, ObjID, Username, downvote}),
+                            userops:add_karma_to_user(Owner, -1), 
+                            true; 
+                        _ -> 
+                            io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
+                            false 
+                    end    
+            end;
         _ -> 
             false 
-    end.
-
-
-edit_post_likes(comments, ObjID, Mode) -> 
+    end;
+edit_post_likes(comments, ObjID, Mode, Username) -> 
     Search = ets:lookup(comments, ObjID), 
     case Search of 
         [{CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}] -> 
             case Mode of 
                 upvote -> 
-                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes + 1, Dislikes, CreationDate}),
-                    userops:add_karma_to_user(Owner, 1); 
+                    % Check if user has liked post or not
+                    Res = ets:match_object(likes, {'_', ObjID, Username, '_'}), 
+                    case Res of 
+                        [{LikeID, ObjID, Username, ReadMode}] -> 
+                            case ReadMode of 
+                                upvote -> 
+                                    % Cannot upvote an item twice
+                                    false; 
+                                downvote ->
+                                    ets:insert(likes, {LikeID, ObjID, Username, upvote}), 
+                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}), 
+                                    userops:add_karma_to_user(Owner, 1),
+                                    true
+                            end; 
+                        [] -> 
+                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                            LikeID = get_new_id(), 
+                            ets:insert(likes, {LikeID, ObjID, Username, upvote}),
+                            userops:add_karma_to_user(Owner, 1),
+                            true; 
+                        _ -> 
+                            io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
+                            false
+                    end;
                 downvote -> 
-                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes + 1, CreationDate}), 
-                    userops:add_karma_to_user(Owner, -1)
-            end,
-            true;
+                    % 
+                    Res = ets:match_object(likes, {'_', ObjID, Username, '_'}), 
+                    case Res of 
+                        [{LikeID, ObjectID, Username, ReadMode}] -> 
+                            case ReadMode of 
+                                upvote -> 
+                                    % Disliking a previously liked post
+                                    ets:insert(likes, {LikeID, ObjectID, Username, downvote}), 
+                                    ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                                    userops:add_karma_to_user(Owner, -1),
+                                    true; 
+                                downvote -> 
+                                    % Cannot dislike a post twice
+                                    false 
+                            end; 
+                        [] -> 
+                            ets:insert(comments, {CommentID, Owner, ParentID, Content, Likes, Dislikes, CreationDate}),
+                            LikeID = get_new_id(), 
+                            ets:insert(likes, {LikeID, ObjID, Username, downvote}),
+                            userops:add_karma_to_user(Owner, -1), 
+                            true; 
+                        _ -> 
+                            io:format("SERVER: MULTIPLE LIKES - NOT BE HAPPENING, [~p]~n", [Res]), 
+                            false 
+                    end    
+            end;
         _ -> 
             false 
     end. 
@@ -224,14 +274,13 @@ get_posts_subreddit(SubredditName) ->
 get_comments(ParentID) -> 
     ets:match_object(comments, {'_', '_', ParentID, '_', '_', '_', '_'}). 
 
-
-upvote_item(ObjectID) -> 
+upvote_item(ObjectID, Username) -> 
     Type = get_type(ObjectID), 
-    edit_post_likes(Type, ObjectID, upvote). 
+    edit_post_likes(Type, ObjectID, upvote, Username). 
 
-downvote_item(ObjectID) -> 
+downvote_item(ObjectID, Username) -> 
     Type = get_type(ObjectID), 
-    edit_post_likes(Type, ObjectID, downvote). 
+    edit_post_likes(Type, ObjectID, downvote, Username). 
 
 
 get_feed_unpacked(Username) ->
@@ -243,6 +292,31 @@ get_feed_unpacked(Username) ->
         _ -> 
             {failed} 
     end. 
+
+
+order_args(SenderID, ReceiverID) -> 
+    case SenderID < ReceiverID of 
+        true -> {SenderID, ReceiverID};
+        false -> {ReceiverID, SenderID}
+    end. 
+
+% send message (Sender and Receivers are usernames) 
+send_dms(SenderID, ReceiverID, Message) -> 
+    NewChat = get_new_id(),
+    ChatID = order_args(SenderID, ReceiverID), 
+    ets:insert(direct_msg, {NewChat, ChatID, SenderID, Message,  get_current_date()}), 
+    true. 
+
+
+% Gets the DMs with a specific chat ID sorted by date
+get_dms(SenderID, ReceiverID) -> 
+    ChatID = order_args(SenderID, ReceiverID), 
+    Messages = ets:match_object(direct_msg, {'_', ChatID, '_', '_', '_'}), 
+    SortedMsg = lists:sort(fun({_,_,_,_,Date1}, {_,_,_,_,Date2}) ->
+            Date1 < Date2 
+        end,
+        Messages),
+    SortedMsg.
 
 
 init(Tables) -> 
@@ -331,7 +405,7 @@ listen() ->
                     ClientPID ! {failed};
                 _ -> 
                     % like post
-                    Res = upvote_item(ObjectID), 
+                    Res = upvote_item(ObjectID, Username), 
                     case Res of 
                         true -> ClientPID ! {success}; 
                         false -> ClientPID ! {failed}
@@ -344,7 +418,7 @@ listen() ->
                 false -> 
                     ClientPID ! {failed}; 
                 _ -> 
-                    Res = downvote_item(ObjectID), 
+                    Res = downvote_item(ObjectID, Username), 
                     case Res of 
                         true -> ClientPID ! {success}; 
                         false -> ClientPID ! {failed}
@@ -372,7 +446,8 @@ listen() ->
                     _ -> 
                         userops:add_subreddit_to_user(Username, SubredditName), 
                         ClientPID ! {success}
-                end;
+                end,
+                listen(); 
         {leave_subreddit, {Token, SubredditName}, ClientPID} -> 
                 Username = get_username(Token), 
                 case Username of 
@@ -381,7 +456,8 @@ listen() ->
                     _  -> 
                         userops:remove_subreddit_from_user(Username, SubredditName),
                         ClientPID ! {success}
-                end; 
+                end, 
+                listen(); 
         {get_feed, {Token}, ClientPID} -> 
             Username = get_username(Token), 
             case Username of 
@@ -389,7 +465,26 @@ listen() ->
                     ClientPID ! {failed}; 
                 _ -> 
                     ClientPID ! get_feed_unpacked(Username)
-            end
+            end, 
+            listen();
+        {send_dm, {Token, Recipient, Message}, ClientPID}  -> 
+            Username = get_username(Token),  
+            case Username of 
+                false -> 
+                    ClientPID ! {failed}; 
+                _ -> 
+                    send_dms(Username, Recipient, Message), 
+                    ClientPID ! {success}
+            end;  
+        {get_dm, {Token, Recipient}, ClientPID} -> 
+            Username = get_username(Token), 
+            case Username of 
+                false -> 
+                    ClientPID ! {failed}; 
+                _ -> 
+                    DMs = get_dms(Username, Recipient), 
+                    ClientPID ! {success, DMs}
+            end 
     end. 
 
 

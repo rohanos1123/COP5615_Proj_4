@@ -128,10 +128,8 @@ get_feed(RedditPID, Token) ->
     end. 
 
 
-
-
 get_comments(RedditPID, ParentID) -> 
-    RedditPID ! {get_comments, ParentID}, 
+    RedditPID ! {get_comments, {ParentID}, self()}, 
     receive 
         {success, CommentList} -> 
             io:format("Client: Comment Get Successful ~n"),
@@ -139,7 +137,22 @@ get_comments(RedditPID, ParentID) ->
     end. 
 
 
+send_dms(RedditPID, Token, RecipientID, Message) -> 
+    RedditPID ! {send_dm, {Token, RecipientID, Message}, self()},
+    receive
+        {success} -> io:format("Client: DM sent successfully ~n");
+        {failed} -> io:format("Client: Failed to send DM ~n")
+    end. 
 
+
+get_dms(RedditPID, Token, RecipientID) -> 
+    RedditPID ! {get_dm, {Token, RecipientID}, self()},
+    receive
+        {success, DMs} -> 
+            io:format("Client: DM sent successfully ~n"),
+            DMs; 
+        {failed} -> io:format("Client: Failed to send DM ~n")
+    end. 
 
 
 
