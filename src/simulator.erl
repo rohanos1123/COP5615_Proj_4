@@ -3,14 +3,14 @@
 
 -define(NEW_USER_MAX_TIMEOUT_INTERVAL, 1000).
 -define(USER_ACTION_MAX_TIMEOUT_INTERVAL, 50).
--define(USER_DISCONNECT_LIKELIHOOD, 50).
+-define(USER_DISCONNECT_LIKELIHOOD, 1000).
 -define(CONNECTION_TIMEOUT_INTERVAL, 3000).
 -define(SUBREDDIT_GROUP_COUNT, 500).
 
 measure_running_time(Fun) ->
-    Start = erlang:monotonic_time(microsecond),
+    Start = erlang:monotonic_time(millisecond),
     Result = Fun(),
-    Duration = erlang:monotonic_time(microsecond) - Start,
+    Duration = erlang:monotonic_time(millisecond) - Start,
     {Duration, Result}.
 
 random_wait(Time) ->
@@ -31,7 +31,6 @@ get_element_counts([Element | Remainder], UniqueCounts) ->
 get_element_counts(Elements) ->
     get_element_counts(Elements, #{}).
 
-% prob should make this a binary search later but for now this will do
 get_bucket([_], _, _, Bucket) ->
     Bucket;
 get_bucket([Wieght | Remainder], WeightSum, Sample, Bucket) ->
@@ -180,21 +179,21 @@ run_simulation(UserCount, MaxRequests) ->
 main([NumUsers, NumRequests]) ->
     UserCount = list_to_integer(NumUsers),
     MaxRequests = list_to_integer(NumRequests),
-    io:format("Simulating ~p users with up to ~p requests each~n", [UserCount, MaxRequests]),
+    io:format("Simulating ~p users with up to ~p requests each...~n", [UserCount, MaxRequests]),
     Simulation = fun() -> run_simulation(UserCount, MaxRequests) end,
-    {Duration, Result} = measure_running_time(Simulation),
+    {DurationMS, Result} = measure_running_time(Simulation),
+    Duration = DurationMS / 1_000,
     {{Sent, Succeeded, ReplyTime, Interruptions}, Groups} = Result,
-    Rate = Sent * 1000000 / max(Duration, 1),
-    io:format("Took ~p microseconds~n", [Duration]),
-    io:format("~p of ~p requests succeeded (~p requests/sec)~n", [Succeeded, Sent, Rate]),
-    io:format("Average round trip time ~p microseconds~n", [ReplyTime / Sent]),
+    Rate = Sent / max(Duration, 1),
+    io:format("Took ~p seconds~n", [Duration]),
+    io:format("~p of ~p requests succeeded (~f.2 requests/sec)~n", [Succeeded, Sent, Rate]),
+    io:format("Average round trip time ~p milliseconds~n", [ReplyTime / Sent]),
     io:format("Total connection interruptions: ~p~n", [Interruptions]),
     RankCounts = get_element_counts(Groups),
-    lists:foreach(
-    fun(Rank) ->
-        Count = case maps:find(Rank, RankCounts) of
+    Counts = lists:map(fun(Rank) ->
+        case maps:find(Rank, RankCounts) of
             {ok, RecordedCount} -> RecordedCount;
             _ -> 0
-        end,
-        io:format("Subreddit Rank ~p Users: ~p~n", [Rank, Count])
-    end, lists:seq(1, 10)).
+        end
+    end, lists:seq(1, 10)),
+    io:format("Top 10 Subreddit User Counts: ~p~n", [Counts]).
