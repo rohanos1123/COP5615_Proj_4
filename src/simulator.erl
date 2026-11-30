@@ -3,6 +3,8 @@
 
 -define(NEW_USER_MAX_TIMEOUT_INTERVAL, 1000).
 -define(USER_ACTION_MAX_TIMEOUT_INTERVAL, 50).
+-define(USER_DISCONNECT_LIKELIHOOD, 50).
+-define(CONNECTION_TIMEOUT_INTERVAL, 3000).
 
 measure_running_time(Fun) ->
     Start = erlang:monotonic_time(microsecond),
@@ -17,7 +19,17 @@ random_list_element(List) ->
     lists:nth(rand:uniform(length(List)), List).
 
 % client sim
+await_live_connection() ->
+    case rand:uniform(?USER_DISCONNECT_LIKELIHOOD) of
+        ?USER_DISCONNECT_LIKELIHOOD ->
+            io:format("Connection interrupted~n"),
+            timer:sleep(?CONNECTION_TIMEOUT_INTERVAL),
+            await_live_connection();
+        _ -> ok
+    end.
+
 send_request(Server, Command, Args) -> % basically same api as client but with returned results
+    await_live_connection(),
     Server ! {Command, Args, self()},
     receive
         Result -> Result
@@ -90,7 +102,6 @@ create_user(UserNumber, Server, MaxRequests, Main) ->
     end,
     {Sent, Succeeded} = case Login of
         {success, Token} ->
-            % Five users posting twice each keep the group's feed within ten posts.
             Group = (UserNumber - 1) div 5 + 1,
             Subreddit = "subreddit_" ++ integer_to_list(Group),
             user_request_loop(Server, Token, Subreddit, MaxRequests, {new, 2, none}, 0, 0);
@@ -114,6 +125,7 @@ await_user_completion(Remaining, Server, Sent, Succeeded) ->
             await_user_completion(Remaining - 1, Server, Sent + UserSent, Succeeded + UserSucceeded)
     end.
 
+% entrypoint
 run_simulation(UserCount, MaxRequests) ->
     Main = self(),
     Server = spawn(fun() -> start_server(Main) end),
