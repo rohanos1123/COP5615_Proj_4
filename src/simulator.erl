@@ -83,7 +83,7 @@ get_post_request(Token, Subreddit, _) -> % requested post is new
     Number = integer_to_list(erlang:unique_integer([positive, monotonic])),
     {create_post, {Token, Subreddit, "title " ++ Number, "contents " ++ Number}}.
 
-get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target}) ->
+get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target, {Peer, ReplyTo}}) ->
     Browse = {get_posts_subreddit, {Subreddit}},
     Leave = {leave_subreddit, {Token, Subreddit}},
     SubredditRequests = case Membership of % chooses possible requests based on status in sub
@@ -106,28 +106,48 @@ get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target}) ->
             , {upvote, {Token, TargetID}}
             , {downvote, {Token, TargetID}}]
     end,
-    case random_list_element([{get_feed, {Token}} | SubredditRequests] ++ ContentRequests) of
+    DMRequests = case ets:member(user_info, Peer) of % DM actions user can randomly perform
+        true ->
+            Message = case ReplyTo of
+                none -> "msg to peer";
+                MessageID -> "reply to msg: " ++ integer_to_list(MessageID)
+            end,
+            [{send_dm, {Token, Peer, Message}}, {get_dm, {Token, Peer}}];
+        false ->
+            []
+    end,
+    Requests = [{get_feed, {Token}} | SubredditRequests] ++ ContentRequests ++ DMRequests,
+    case random_list_element(Requests) of
         create_post -> get_post_request(Token, Subreddit, Target);
         Request -> Request
     end.
 
-update_user(create_subreddit, {failed}, {new, RemainingPosts, Target}) ->
+update_user(create_subreddit, {failed}, {new, RemainingPosts, Target, PeerDM}) ->
     % someone else created sub first; join existing instead
-    {visitor, RemainingPosts, Target};
-update_user(create_subreddit, {success}, {_, RemainingPosts, Target}) ->
+    {visitor, RemainingPosts, Target, PeerDM};
+update_user(create_subreddit, {success}, {_, RemainingPosts, Target, PeerDM}) ->
     % successfully created; become a member
-    {member, RemainingPosts, Target};
-update_user(join_subreddit, {success}, {_, RemainingPosts, Target}) ->
+    {member, RemainingPosts, Target, PeerDM};
+update_user(join_subreddit, {success}, {_, RemainingPosts, Target, PeerDM}) ->
     % joined successfully
-    {member, RemainingPosts, Target};
-update_user(leave_subreddit, {success}, {_, RemainingPosts, Target}) ->
+    {member, RemainingPosts, Target, PeerDM};
+update_user(leave_subreddit, {success}, {_, RemainingPosts, Target, PeerDM}) ->
     % left current; look for new subs
-    {visitor, RemainingPosts, Target};
-update_user(create_post, {success}, {Membership, RemainingPosts, Target}) ->
-    {Membership, RemainingPosts - 1, Target};
-update_user(Command, {success, Result = [_ | _]}, {Membership, RemainingPosts, _})
+    {visitor, RemainingPosts, Target, PeerDM};
+update_user(create_post, {success}, {Membership, RemainingPosts, Target, PeerDM}) ->
+    {Membership, RemainingPosts - 1, Target, PeerDM};
+update_user(Command, {success, Result = [_ | _]}, {Membership, RemainingPosts, _, PeerDM})
 when Command == get_feed; Command == get_posts_subreddit; Command == get_comments ->
-    {Membership, RemainingPosts, random_list_element(Result)};
+    {Membership, RemainingPosts, random_list_element(Result), PeerDM};
+update_user(get_dm, {success, Messages}, {Membership, RemainingPosts, Target, {Peer, _}}) ->
+    Incoming = [MessageID || {MessageID, _, Sender, _, _} <- Messages, Sender == Peer],
+    NewPeerDM = case Incoming of
+        [] -> {Peer, none};
+        _ -> {Peer, random_list_element(Incoming)}
+    end,
+    {Membership, RemainingPosts, Target, NewPeerDM};
+update_user(send_dm, {success}, {Membership, RemainingPosts, Target, {Peer, _}}) ->
+    {Membership, RemainingPosts, Target, {Peer, none}};
 update_user(_, _, State) ->
     State.
 
@@ -161,7 +181,9 @@ create_user(UserNumber, Server, MaxRequests, Main) ->
             Rank = zipf_sample(?SUBREDDIT_GROUP_COUNT),
             Subreddit = "subreddit_" ++ integer_to_list(Rank),
             NumPosts = ?SUBREDDIT_GROUP_COUNT / Rank,
-            {Rank, user_request_loop(Server, Token, Subreddit, MaxRequests, {new, NumPosts, none}, InitialTotals)};
+            PeerNumber = UserNumber + (UserNumber rem 2) * 2 - 1,
+            Peer = "user_" ++ integer_to_list(PeerNumber),
+            {Rank, user_request_loop(Server, Token, Subreddit, MaxRequests, {new, NumPosts, none, {Peer, none}}, InitialTotals)};
         _ ->
             {none, InitialTotals}
     end,
