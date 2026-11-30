@@ -185,9 +185,9 @@ main([NumUsers, NumRequests]) ->
     Duration = DurationMS / 1_000,
     {{Sent, Succeeded, ReplyTime, Interruptions}, Groups} = Result,
     Rate = Sent / max(Duration, 1),
-    io:format("Took ~p seconds~n", [Duration]),
-    io:format("~p of ~p requests succeeded (~f.2 requests/sec)~n", [Succeeded, Sent, Rate]),
-    io:format("Average round trip time ~p milliseconds~n", [ReplyTime / Sent]),
+    io:format("Took ~.2f seconds~n", [Duration]),
+    io:format("~p of ~p requests succeeded (~.2f requests/sec)~n", [Succeeded, Sent, Rate]),
+    io:format("Average round trip time ~.2f milliseconds~n", [ReplyTime / Sent]),
     io:format("Total connection interruptions: ~p~n", [Interruptions]),
     RankCounts = get_element_counts(Groups),
     Counts = lists:map(fun(Rank) ->
