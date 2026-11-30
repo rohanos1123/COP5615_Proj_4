@@ -6,6 +6,8 @@
 -define(USER_DISCONNECT_LIKELIHOOD, 1000).
 -define(CONNECTION_TIMEOUT_INTERVAL, 3000).
 -define(SUBREDDIT_GROUP_COUNT, 500).
+-define(REPOST_LIKELIHOOD, 50).
+-define(REPOST_PREFIX, "REPOST: ").
 
 measure_running_time(Fun) ->
     Start = erlang:monotonic_time(millisecond),
@@ -69,6 +71,18 @@ send_request(Server, Command, Args) -> % basically same api as client but with r
     {ReplyTime, Result} = measure_running_time(fun() -> send_request_live(Server, Command, Args) end),
     {Result, ReplyTime, Interruptions}.
 
+get_post_request(Token, Subreddit, {PostID, _, _, Title, Contents, _, _, _}) -> % requested post is a repost
+    case rand:uniform(?REPOST_LIKELIHOOD) of
+        ?REPOST_LIKELIHOOD ->
+            RepostContents = ?REPOST_PREFIX ++ PostID ++ "\n\n" ++ Contents,
+            {create_post, {Token, Subreddit, Title, RepostContents}};
+        _ ->
+            get_post_request(Token, Subreddit, none)
+    end;
+get_post_request(Token, Subreddit, _) -> % requested post is new
+    Number = integer_to_list(erlang:unique_integer([positive, monotonic])),
+    {create_post, {Token, Subreddit, "title " ++ Number, "contents " ++ Number}}.
+
 get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target}) ->
     Browse = {get_posts_subreddit, {Subreddit}},
     Leave = {leave_subreddit, {Token, Subreddit}},
@@ -78,7 +92,7 @@ get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target}) ->
         visitor ->
             [{join_subreddit, {Token, Subreddit}}, Browse];
         member when RemainingPosts > 0 ->
-            [{create_post, {Token, Subreddit, "title", "contents"}}, Leave, Browse];
+            [create_post, Leave, Browse];
         member ->
             [Leave, Browse]
     end,
@@ -86,12 +100,16 @@ get_random_request(Token, Subreddit, {Membership, RemainingPosts, Target}) ->
         none ->
             [];
         _ ->
-            [ {get_comments, {Target}}
-            , {create_comment, {Token, Target, "comment"}}
-            , {upvote, {Token, Target}}
-            , {downvote, {Token, Target}}]
+            TargetID = element(1, Target),
+            [ {get_comments, {TargetID}}
+            , {create_comment, {Token, TargetID, "comment"}}
+            , {upvote, {Token, TargetID}}
+            , {downvote, {Token, TargetID}}]
     end,
-    random_list_element([{get_feed, {Token}} | SubredditRequests] ++ ContentRequests).
+    case random_list_element([{get_feed, {Token}} | SubredditRequests] ++ ContentRequests) of
+        create_post -> get_post_request(Token, Subreddit, Target);
+        Request -> Request
+    end.
 
 update_user(create_subreddit, {failed}, {new, RemainingPosts, Target}) ->
     % someone else created sub first; join existing instead
@@ -107,8 +125,9 @@ update_user(leave_subreddit, {success}, {_, RemainingPosts, Target}) ->
     {visitor, RemainingPosts, Target};
 update_user(create_post, {success}, {Membership, RemainingPosts, Target}) ->
     {Membership, RemainingPosts - 1, Target};
-update_user(_, {success, Result = [_ | _]}, {Membership, RemainingPosts, _}) ->
-    {Membership, RemainingPosts, element(1, random_list_element(Result))};
+update_user(Command, {success, Result = [_ | _]}, {Membership, RemainingPosts, _})
+when Command == get_feed; Command == get_posts_subreddit; Command == get_comments ->
+    {Membership, RemainingPosts, random_list_element(Result)};
 update_user(_, _, State) ->
     State.
 
