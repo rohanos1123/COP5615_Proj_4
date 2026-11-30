@@ -57,19 +57,15 @@ remove_subreddit_from_user(Username, Subreddit) ->
             SubRecord = ets:match_object(subscriptions, {'_', Subreddit, Username}),
             case SubRecord of 
                 [{SubscriptionID, _, _}] ->
-                    io:format("There ~n"),
                     ets:delete(subscriptions, SubscriptionID),
                     success;
                 [] -> 
-                    io:format("Not there ~n"),
                     % Cannot leave a subreddit you are unsubscribed from
                     failed; 
                 _ -> 
-                    io:format("Server: Implies Multiple Subscription Records - should not happen ~n"),
                     failed
             end;
         false -> 
-            io:format("Huh ~n"),
             failed
     end. 
 
