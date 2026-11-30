@@ -5,6 +5,8 @@
 -define(USER_ACTION_MAX_TIMEOUT_INTERVAL, 50).
 -define(USER_DISCONNECT_LIKELIHOOD, 50).
 -define(CONNECTION_TIMEOUT_INTERVAL, 3000).
+-define(SUBREDDIT_GROUP_COUNT, 500).
+-define(SUBREDDIT_POST_FACTOR, 500).
 
 measure_running_time(Fun) ->
     Start = erlang:monotonic_time(microsecond),
@@ -17,6 +19,24 @@ random_wait(Time) ->
 
 random_list_element(List) ->
     lists:nth(rand:uniform(length(List)), List).
+
+% prob should make this a binary search later but for now this will do
+get_bucket([_], _, _, Bucket) ->
+    Bucket;
+get_bucket([Wieght | Remainder], WeightSum, Sample, Bucket) ->
+    NewSum = WeightSum + Wieght,
+    case Sample =< NewSum of
+        true -> Bucket;
+        false -> get_bucket(Remainder, NewSum, Sample, Bucket + 1)
+    end.
+
+zipf_sample(N, P) ->
+    BucketWeights = [math:pow(M, -P) || M <- lists:seq(1, N)],
+    Max = lists:sum(BucketWeights),
+    Sample = rand:uniform() * Max,
+    get_bucket(BucketWeights, 0, Sample, 1).
+zipf_sample(N) ->
+    zipf_sample(N, 1).
 
 % client sim
 await_live_connection() ->
@@ -102,9 +122,10 @@ create_user(UserNumber, Server, MaxRequests, Main) ->
     end,
     {Sent, Succeeded} = case Login of
         {success, Token} ->
-            Group = (UserNumber - 1) div 5 + 1,
+            Group = zipf_sample(?SUBREDDIT_GROUP_COUNT),
             Subreddit = "subreddit_" ++ integer_to_list(Group),
-            user_request_loop(Server, Token, Subreddit, MaxRequests, {new, 2, none}, 0, 0);
+            NumPosts = ?SUBREDDIT_POST_FACTOR / Group,
+            user_request_loop(Server, Token, Subreddit, MaxRequests, {new, NumPosts, none}, 0, 0);
         _ ->
             {0, 0}
     end,
