@@ -17,7 +17,7 @@ For example, to run the simulator for 100 users each for a maximum of 10 request
 * `escript -c src/simulator.erl 100 10`
 
 ### Output:
-* The program prints `Simulating 10000 users with up to 6 requests each...` at the start of the simulation.
+* The program prints `Simulating N users with up to M requests each...` at the start of the simulation.
 * Once concluded the program prints:
     * Total amount of time taken to simulate for the given input in microseconds
     * Number of requests that succeeded compared to the total, along with the number of requests per second
