@@ -287,7 +287,7 @@ get_feed_unpacked(Username) ->
     Ans = ets:lookup(user_info, Username),
     case Ans of
         [{_, _, Feed, _, _, _}] -> 
-            UnpackedPosts = [lists:nth(1, ets:lookup(posts, PostID)) || PostID <- Feed],
+            UnpackedPosts = lists:flatten([ets:lookup(posts, PostID) || PostID <- Feed]),
             {success, UnpackedPosts}; 
         _ -> 
             {failed} 
