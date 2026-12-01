@@ -23,7 +23,9 @@ For example, to run the simulator for 100 users each for a maximum of 10 request
     * Number of requests that succeeded compared to the total, along with the number of requests per second
     * Average round trip time for messages in microseconds.
     * Total number of connection interruptions.
-    * The subscriber count for each the top 10 ranked subreddits.
+    * The lifetime user count for each of the top 10 ranked subreddits.
+    * The final subscriber count for each the top 10 ranked subreddits.
+    * The final post count for each the top 10 ranked subreddits.
 
 ### Working Components
 * All components of the engine, including account registration, create, join, and leave subreddit, text posts, comments, upvotes, downvotes, karma computation, post feed retrieval, and direct messaging.
@@ -33,14 +35,16 @@ For example, to run the simulator for 100 users each for a maximum of 10 request
 
 ### Largest Simulation Tested
 * 2500 users, 100 required requests
-* Took 3 minutes and 12 seconds
+* Took 3 minutes and 13 seconds
 * Command: `escript -c src/simulator.erl 2500 100`
 * Output:
 ```
 Simulating 2500 users with up to 100 requests each...
-Took 191.574 seconds
-231087 of 250000 requests succeeded (1304.978755.2 requests/sec)
-Average round trip time 1661.119704 milliseconds
-Total connection interruptions: 283
-Top 10 Subreddit User Counts: [360,173,129,88,78,67,52,37,48,41]
+Took 193.19 seconds
+235245 of 250000 requests succeeded (1294.04 requests/sec)
+Average round trip time: 1653.57 milliseconds
+Total connection interruptions: 258
+Top 10 Subreddit Lifetime User Counts: [380,177,119,102,82,63,47,48,38,40]
+Top 10 Subreddit Final Subscriber Counts: [220,91,64,58,51,28,29,27,23,24]
+Top 10 Subreddit Final Post Counts: [1935,812,602,539,401,305,204,280,204,227]
 ```

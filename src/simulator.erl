@@ -242,7 +242,7 @@ main([NumUsers, NumRequests]) ->
     Rate = Sent / max(Duration, 1),
     io:format("Took ~.2f seconds~n", [Duration]),
     io:format("~p of ~p requests succeeded (~.2f requests/sec)~n", [Succeeded, Sent, Rate]),
-    io:format("Average round trip time ~.2f milliseconds~n", [ReplyTime / Sent]),
+    io:format("Average round trip time: ~.2f milliseconds~n", [ReplyTime / Sent]),
     io:format("Total connection interruptions: ~p~n", [Interruptions]),
     io:format("Top 10 Subreddit Lifetime User Counts: ~w~n", [UserCounts]),
     io:format("Top 10 Subreddit Final Subscriber Counts: ~w~n", [SubscriberCounts]),
