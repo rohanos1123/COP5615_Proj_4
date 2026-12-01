@@ -33,7 +33,7 @@ For example, to run the simulator for 100 users each for a maximum of 10 request
 * Live connection and disconnection of users through random connection failures during simulation.
 * Simulation of Zipf distribution on the number of subreddit members and the number of posts.
 
-### Largest Simulation Tested
+### Largest Simulations Tested
 * 2500 users, 100 required requests
 * Took 3 minutes and 13 seconds
 * Command: `escript -c src/simulator.erl 2500 100`
@@ -47,4 +47,19 @@ Total connection interruptions: 258
 Top 10 Subreddit Lifetime User Counts: [380,177,119,102,82,63,47,48,38,40]
 Top 10 Subreddit Final Subscriber Counts: [220,91,64,58,51,28,29,27,23,24]
 Top 10 Subreddit Final Post Counts: [1935,812,602,539,401,305,204,280,204,227]
+```
+
+* 10000 users, 25 required requests
+* Took 2 minutes and 56 seconds
+* Command: `escript -c src/simulator.erl 10000 25`
+* Output:
+```
+Simulating 10000 users with up to 25 requests each...
+Took 175.65 seconds
+232845 of 250000 requests succeeded (1423.28 requests/sec)
+Average round trip time: 5672.51 milliseconds
+Total connection interruptions: 267
+Top 10 Subreddit Lifetime User Counts: [1483,750,512,359,299,248,227,195,148,146]
+Top 10 Subreddit Final Subscriber Counts: [765,381,261,189,154,120,123,94,72,69]
+Top 10 Subreddit Final Post Counts: [1557,808,499,335,344,270,228,202,165,172]
 ```
