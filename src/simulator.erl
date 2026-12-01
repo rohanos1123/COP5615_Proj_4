@@ -33,6 +33,19 @@ get_element_counts([Element | Remainder], UniqueCounts) ->
 get_element_counts(Elements) ->
     get_element_counts(Elements, #{}).
 
+get_subreddit_name(Rank) ->
+    "subreddit_" ++ integer_to_list(Rank).
+
+get_subreddit_counts(Ranks, Groups) ->
+    RankCounts = get_element_counts(Groups),
+    Subscribers = get_element_counts([Name || [Name] <- ets:match(subscriptions, {'_', '$1', '_'})]),
+    Posts = get_element_counts([Name || [Name] <- ets:match(posts, {'_', '$1', '_', '_', '_', '_', '_', '_'})]),
+    Names = [get_subreddit_name(Rank) || Rank <- Ranks],
+    UserCounts = [maps:get(Rank, RankCounts, 0) || Rank <- Ranks],
+    SubscriberCounts = [maps:get(Name, Subscribers, 0) || Name <- Names],
+    PostCounts = [maps:get(Name, Posts, 0) || Name <- Names],
+    {UserCounts, SubscriberCounts, PostCounts}.
+
 get_bucket([_], _, _, Bucket) ->
     Bucket;
 get_bucket([Wieght | Remainder], WeightSum, Sample, Bucket) ->
@@ -179,7 +192,7 @@ create_user(UserNumber, Server, MaxRequests, Main) ->
     {Group, Totals} = case Login of
         {success, Token} ->
             Rank = zipf_sample(?SUBREDDIT_GROUP_COUNT),
-            Subreddit = "subreddit_" ++ integer_to_list(Rank),
+            Subreddit = get_subreddit_name(Rank),
             NumPosts = ?SUBREDDIT_GROUP_COUNT / Rank,
             PeerNumber = UserNumber + (UserNumber rem 2) * 2 - 1,
             Peer = "user_" ++ integer_to_list(PeerNumber),
@@ -209,32 +222,28 @@ await_user_completion(Remaining, Server, {Sent, Succeeded, ReplyTime, Interrupti
 run_simulation(UserCount, MaxRequests) ->
     Main = self(),
     Server = spawn(fun() -> start_server(Main) end),
-    Result = receive
+    {Result, Groups} = receive
         {ready, Server} ->
             [spawn(simulator, create_user, [UserNumber, Server, MaxRequests, Main]) || UserNumber <- lists:seq(1, UserCount)],
             await_user_completion(UserCount, Server, {0, 0, 0, 0}, [])
     end,
+    SubredditData = get_subreddit_counts(lists:seq(1, 10), Groups),
     exit(Server, kill),
-    Result.
+    {Result, SubredditData}.
 
 main([NumUsers, NumRequests]) ->
     UserCount = list_to_integer(NumUsers),
     MaxRequests = list_to_integer(NumRequests),
     io:format("Simulating ~p users with up to ~p requests each...~n", [UserCount, MaxRequests]),
     Simulation = fun() -> run_simulation(UserCount, MaxRequests) end,
-    {DurationMS, Result} = measure_running_time(Simulation),
+    {DurationMS, {Result, {UserCounts, SubscriberCounts, PostCounts}}} = measure_running_time(Simulation),
     Duration = DurationMS / 1_000,
-    {{Sent, Succeeded, ReplyTime, Interruptions}, Groups} = Result,
+    {Sent, Succeeded, ReplyTime, Interruptions} = Result,
     Rate = Sent / max(Duration, 1),
     io:format("Took ~.2f seconds~n", [Duration]),
     io:format("~p of ~p requests succeeded (~.2f requests/sec)~n", [Succeeded, Sent, Rate]),
     io:format("Average round trip time ~.2f milliseconds~n", [ReplyTime / Sent]),
     io:format("Total connection interruptions: ~p~n", [Interruptions]),
-    RankCounts = get_element_counts(Groups),
-    Counts = lists:map(fun(Rank) ->
-        case maps:find(Rank, RankCounts) of
-            {ok, RecordedCount} -> RecordedCount;
-            _ -> 0
-        end
-    end, lists:seq(1, 10)),
-    io:format("Top 10 Subreddit User Counts: ~p~n", [Counts]).
+    io:format("Top 10 Subreddit Lifetime User Counts: ~w~n", [UserCounts]),
+    io:format("Top 10 Subreddit Final Subscriber Counts: ~w~n", [SubscriberCounts]),
+    io:format("Top 10 Subreddit Final Post Counts: ~w~n", [PostCounts]).
