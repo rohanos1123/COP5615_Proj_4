@@ -2,6 +2,44 @@
 ## Rohan Rao UFID: 82869832
 ## Tomas Rivera UFID: 16024253
 
+## API
+### Execution Instructions
+To compile the project, run:
+* `erlc src/client.erl src/server.erl src/userops.erl src/api.erl`
+
+The API takes a single optional argument, the address it will bind to (default localhost).
+
+To start the API under localhost, run:
+* `erl -noshell -s api start localhost`
+
+The client is operated through the erlang interactive shell, using the exported functions to make calls to the API.
+The client must first be initialized by calling `client:start`, which takes the address of the API as a single optional argument.
+A sample usage of the client to register, login, create subreddit, post, get posts, and logout is as follows:
+* Start the interactive shell by running `erl`.
+* Within the interactive shell, run the following:
+```
+URL = client:start(localhost).
+client:register(URL, "newuser", "bad_pass").
+UserToken = client:login(URL, "newuser", "bad_pass").
+client:create_subreddit(URL, UserToken, "mysub", "some description").
+client:create_post(URL, UserToken, "mysub", "first post", "some body").
+client:get_posts_subreddit(URL, "mysub").
+client:logout(URL, UserToken).
+client:stop().
+```
+
+### Output:
+* The API instance will print a log of each request message received.
+* The client instance will print a log of each response message received, followed by an acknowledgement of the success or failure of the operation.
+* For API calls that return content, the client will also print the parsed content as well.
+
+### Working Components
+* All existing components of the engine have API endpoints, including account registration, create, join, and leave subreddit, text posts, comments, upvotes, downvotes, karma computation, post feed retrieval, and direct messaging.
+* Clients operate entirely over the REST API interface.
+* Multiple clients can send requests to the same API server.
+* API interface follows official reddit API interface relatively closely, with similar endpoints and arguments.
+
+## Simulator
 ### Execution Instructions
 To compile the project, run:
 * `erlc src/client.erl src/server.erl src/userops.erl src/simulator.erl`
