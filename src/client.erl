@@ -181,6 +181,8 @@ start([Address]) ->
     "http://" ++ ServerAddress ++ ":" ++ integer_to_list(?SERVER_PORT);
 start(Address) ->
     start([Address]).
+start() ->
+    start(localhost).
 
 stop() ->
     inets:stop().

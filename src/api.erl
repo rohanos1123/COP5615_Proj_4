@@ -1,5 +1,5 @@
 -module(api).
--export([start/1, stop/0, do/1]).
+-export([start/0, start/1, stop/0, do/1]).
 -include("api_options.hrl").
 -include_lib("inets/include/httpd.hrl").
 
@@ -23,6 +23,8 @@ start([Address]) ->
     Listener;
 start(Address) ->
     start([Address]).
+start() ->
+    start(localhost).
 
 stop() ->
     inets:stop().
