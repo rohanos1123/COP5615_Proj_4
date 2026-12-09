@@ -265,7 +265,11 @@ get_posts_subreddit(SubredditName) ->
     case Search of 
         true -> 
             List = ets:match_object(posts, {'_', SubredditName, '_', '_', '_', '_', '_', '_'}), 
-            {true, List}; 
+            SortedList = lists:sort(fun({_,_,_,_,_,_,_,Date1}, {_,_,_,_,_,_,_,Date2}) ->
+                    Date1 < Date2 
+                end,
+                List),
+            {true, SortedList}; 
         _ -> 
             {false, []} 
     end. 
@@ -506,10 +510,12 @@ create_tables(Tables) ->
         ets:new(X, [set, named_table, public])
     end, Tables).
     
+id() ->
+    case ets:info(user_auth, owner) of
+        undefined -> none;
+        ID -> ID
+    end.
 
 start() -> 
     Tables = [user_auth, user_info, subreddits, posts, likes, comments, session, direct_msg, subscriptions], 
     spawn(server, init, [Tables]). 
-
-    
-    

@@ -1,0 +1,3 @@
+-define(SERVER_NAME, "ereddit").
+-define(SERVER_PORT, 8080).
+-define(TIMEOUT, 5000).
