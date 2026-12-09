@@ -8,6 +8,7 @@ To compile the project, run:
 * `erlc src/client.erl src/server.erl src/userops.erl src/api.erl`
 
 The API takes a single optional argument, the address it will bind to (default localhost).
+The API will always be exposed over HTTP on port 8080.
 
 To start the API under localhost, run:
 * `erl -noshell -s api start localhost`
