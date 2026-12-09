@@ -4,6 +4,7 @@
 
 ## API
 ### Execution Instructions
+In order to run the project, you must have Erlang OTP 27 or higher installed as this project leverages the JSON standard library introduced in that version.
 To compile the project, run:
 * `erlc src/client.erl src/server.erl src/userops.erl src/api.erl`
 
