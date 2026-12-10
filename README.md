@@ -16,17 +16,45 @@ To start the API under localhost, run:
 
 The client is operated through the erlang interactive shell, using the exported functions to make calls to the API.
 The client must first be initialized by calling `client:start`, which takes the address of the API as a single optional argument.
-A sample usage of the client to register, login, create subreddit, post, get posts, and logout is as follows:
+To run the client and test all of the API routes, including error handling, run the following:
 * Start the interactive shell by running `erl`.
 * Within the interactive shell, run the following:
 ```
 URL = client:start(localhost).
-client:register(URL, "newuser", "bad_pass").
-UserToken = client:login(URL, "newuser", "bad_pass").
-client:create_subreddit(URL, UserToken, "mysub", "some description").
-client:create_post(URL, UserToken, "mysub", "first post", "some body").
-client:get_posts_subreddit(URL, "mysub").
-client:logout(URL, UserToken).
+
+client:register(URL, "alice", "alice-pass").
+client:register(URL, "bob", "bob-pass").
+client:login(URL, "alice", "wrong-password").
+Alice = client:login(URL, "alice", "alice-pass").
+Bob = client:login(URL, "bob", "bob-pass").
+
+SUBREDDIT = "TestSub".
+client:create_subreddit(URL, Alice, SUBREDDIT, "Sample subreddit").
+client:join_subreddit(URL, Bob, SUBREDDIT).
+client:create_post(URL, Alice, SUBREDDIT, "Hello World", "Hello from ereddit API").
+[{PostID, _, _, _, _, _, _, _}] = client:get_posts_subreddit(URL, SUBREDDIT).
+client:get_feed(URL, Bob).
+
+client:create_comment(URL, Bob, PostID, "First comment").
+[{CommentID, _, _, _, _, _, _}] = client:get_comments(URL, PostID).
+client:create_comment(URL, Alice, CommentID, "Reply to Bob").
+client:get_comments(URL, CommentID).
+
+client:upvote(URL, Bob, PostID).
+client:get_posts_subreddit(URL, SUBREDDIT).
+client:downvote(URL, Bob, PostID).
+client:get_posts_subreddit(URL, SUBREDDIT).
+
+client:send_dms(URL, Alice, "bob", "Hi Bob").
+client:get_dms(URL, Bob, "alice").
+client:send_dms(URL, Bob, "alice", "Hi Alice").
+client:get_dms(URL, Alice, "bob").
+
+client:leave_subreddit(URL, Bob, SUBREDDIT).
+client:logout(URL, Bob).
+client:get_feed(URL, Bob).
+client:logout(URL, Alice).
+
 client:stop().
 ```
 
